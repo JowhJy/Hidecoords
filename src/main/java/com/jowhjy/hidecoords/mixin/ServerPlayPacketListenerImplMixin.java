@@ -40,7 +40,8 @@ public abstract class ServerPlayPacketListenerImplMixin extends ServerCommonPack
     public void hidecoords$setCoordOffset(Offset coordOffset, boolean resendData)
     {
         hidecoords$coordOffset = coordOffset;
-        if (resendData && this.getPlayer().hidecoords$shouldOffset()) Hidecoords.resendDataAfterOffsetChange(this.getPlayer());
+        //hidecoords$shouldOffset() is true when the player is exempt, so the resend has to be guarded on the negation
+        if (resendData && !this.getPlayer().hidecoords$shouldOffset()) Hidecoords.resendDataAfterOffsetChange(this.getPlayer());
     }
 
     @Override
