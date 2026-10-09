@@ -5,7 +5,7 @@ import org.spongepowered.asm.mixin.Unique;
 public interface IServerPlayerEntityMixin {
 
     @Unique
-    default boolean hidecoords$shouldOffset()
+    default boolean hidecoords$shouldNotOffset()
     {
         return true;
     }

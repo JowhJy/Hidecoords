@@ -40,7 +40,7 @@ public abstract class ServerPlayPacketListenerImplMixin extends ServerCommonPack
     public void hidecoords$setCoordOffset(Offset coordOffset, boolean resendData)
     {
         hidecoords$coordOffset = coordOffset;
-        if (resendData && this.getPlayer().hidecoords$shouldOffset()) Hidecoords.resendDataAfterOffsetChange(this.getPlayer());
+        if (resendData && !this.getPlayer().hidecoords$shouldNotOffset()) Hidecoords.resendDataAfterOffsetChange(this.getPlayer());
     }
 
     @Override

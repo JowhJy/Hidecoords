@@ -45,20 +45,21 @@ public abstract class ClientConnectionMixin {
     private static <T extends PacketListener> void hidecoords$offsetIncomingPacket(Packet<T> packet, PacketListener listener, CallbackInfo ci)
     {
         if (listener instanceof ServerGamePacketListenerImpl serverPlayNetworkHandler) {
-            //dont offset if gamerule off
-            if (serverPlayNetworkHandler.getPlayer().hidecoords$shouldOffset()) return;
+            //dont offset if we shouldn't
+            if (serverPlayNetworkHandler.getPlayer().hidecoords$shouldNotOffset()) return;
 
             Offset offset = ((HasCoordOffset)serverPlayNetworkHandler).hidecoords$getCoordOffset();
             Packet<ServerGamePacketListener> newPacket = C2SPacketOffsetter.offsetPacket(packet, offset);
-            newPacket.handle((ServerGamePacketListenerImpl) listener);
-            ci.cancel();        }
+            newPacket.handle(serverPlayNetworkHandler);
+            ci.cancel();
+        }
     }
 
-    @ModifyVariable(method = "doSendPacket", at = @At("HEAD"), argsOnly = true)
+    @ModifyVariable(method = "doSendPacket", at = @At("HEAD"), argsOnly = true, name = "packet")
     public Packet<?> juhc$offsetOutgoingPacket(Packet<?> packet) {
         if (this.packetListener instanceof  ServerGamePacketListenerImpl serverPlayNetworkHandler) {
-            //dont offset if gamerule off
-            if (serverPlayNetworkHandler.getPlayer().hidecoords$shouldOffset()) return packet;
+            //dont offset we shouldn't
+            if (serverPlayNetworkHandler.getPlayer().hidecoords$shouldNotOffset()) return packet;
 
             Offset offset = ((HasCoordOffset) serverPlayNetworkHandler).hidecoords$getCoordOffset();
             return PACKETS_WORLD_BORDER.contains(packet.type())

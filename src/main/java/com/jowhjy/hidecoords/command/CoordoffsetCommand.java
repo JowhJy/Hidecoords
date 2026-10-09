@@ -49,11 +49,14 @@ public class CoordoffsetCommand {
 
         source.sendSuccess(() -> Component.literal(pos.toShortString() + " is now in the 0,0 chunk for you. Entities may take a while to show their correct position."), false);
 
+        //a player who was exempt until now still has true coordinates on their client, so the data has to be resent even if the offset value itself doesn't change
+        boolean wasExempt = player.hidecoords$shouldNotOffset();
+
         player.hidecoords$setShouldOffset(true);
 
-        if (newOffset.equals(((HasCoordOffset) player.connection).hidecoords$getCoordOffset())) return 0;
+        if (!wasExempt && newOffset.equals(((HasCoordOffset) player.connection).hidecoords$getCoordOffset())) return 0;
 
-        ((HasCoordOffset)player.connection).hidecoords$setCoordOffset(Offset.zeroAtLocation(pos), true);
+        ((HasCoordOffset)player.connection).hidecoords$setCoordOffset(newOffset, true);
 
         return 1;
     }
