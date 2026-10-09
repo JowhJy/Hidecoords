@@ -32,6 +32,9 @@
   "custom": {
     "loom:injected_interfaces": {
       "net/minecraft/server/level/ServerPlayer": ["com/jowhjy/hidecoords/util/IServerPlayerEntityMixin"]
+    },
+    "mc-publish": {
+      "modrinth": "TyHM2DUs"
     }
   },
   "accessWidener" : "hidecoords.accesswidener"
