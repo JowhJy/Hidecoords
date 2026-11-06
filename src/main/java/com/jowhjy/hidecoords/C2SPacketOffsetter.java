@@ -3,32 +3,21 @@ package com.jowhjy.hidecoords;
 import com.jowhjy.hidecoords.mixin.PlayerMoveC2SPacketAccessor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.PositionAndRotation;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.PacketListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketType;
-import net.minecraft.network.protocol.game.GamePacketTypes;
-import net.minecraft.network.protocol.game.ServerGamePacketListener;
-import net.minecraft.network.protocol.game.ServerboundJigsawGeneratePacket;
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
-import net.minecraft.network.protocol.game.ServerboundMoveVehiclePacket;
-import net.minecraft.network.protocol.game.ServerboundPickItemFromBlockPacket;
-import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
-import net.minecraft.network.protocol.game.ServerboundSetCommandBlockPacket;
-import net.minecraft.network.protocol.game.ServerboundSetCreativeModeSlotPacket;
-import net.minecraft.network.protocol.game.ServerboundSetJigsawBlockPacket;
-import net.minecraft.network.protocol.game.ServerboundSetStructureBlockPacket;
-import net.minecraft.network.protocol.game.ServerboundSetTestBlockPacket;
-import net.minecraft.network.protocol.game.ServerboundSignUpdatePacket;
-import net.minecraft.network.protocol.game.ServerboundTestInstanceBlockActionPacket;
-import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.network.protocol.game.*;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.BundleContents;
 import net.minecraft.world.item.component.LodestoneTracker;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.List;
 import java.util.Optional;
 
 public class C2SPacketOffsetter {
@@ -40,7 +29,11 @@ public class C2SPacketOffsetter {
         {
             ServerboundMoveVehiclePacket typedPacket = (ServerboundMoveVehiclePacket) packet;
 
-            return new ServerboundMoveVehiclePacket(unoffset(typedPacket.position(),offset), typedPacket.yRot(), typedPacket.xRot(), typedPacket.onGround());
+            PositionAndRotation movingTo = typedPacket.movingTo();
+
+            var newMovingTo = PositionAndRotation.of(unoffset(movingTo.position(),offset), movingTo.yRot(), movingTo.xRot());
+
+            return new ServerboundMoveVehiclePacket(newMovingTo, typedPacket.onGround());
 
         }
         if (packetType.equals(GamePacketTypes.SERVERBOUND_PLAYER_ACTION))
@@ -78,10 +71,10 @@ public class C2SPacketOffsetter {
         if (packetType.equals(GamePacketTypes.SERVERBOUND_USE_ITEM_ON))
         {
             ServerboundUseItemOnPacket typedPacket = (ServerboundUseItemOnPacket) packet;
-            BlockHitResult blockHitResult = typedPacket.getHitResult();
+            BlockHitResult blockHitResult = typedPacket.hitResult();
             BlockHitResult newBlockHitResult = new BlockHitResult(unoffset(blockHitResult.getLocation(),offset), blockHitResult.getDirection(), unoffset(blockHitResult.getBlockPos(),offset), blockHitResult.isInside());
 
-            return new ServerboundUseItemOnPacket(typedPacket.getHand(), newBlockHitResult, typedPacket.getSequence());
+            return new ServerboundUseItemOnPacket(typedPacket.hand(), newBlockHitResult, typedPacket.sequence());
         }
         if (packetType.equals(GamePacketTypes.SERVERBOUND_SET_CREATIVE_MODE_SLOT))
         {
@@ -93,7 +86,7 @@ public class C2SPacketOffsetter {
         {
             ServerboundSignUpdatePacket typedPacket = (ServerboundSignUpdatePacket) packet;
 
-            return new ServerboundSignUpdatePacket(unoffset(typedPacket.getPos(),offset), typedPacket.isFrontText(), typedPacket.getLines()[0], typedPacket.getLines()[1], typedPacket.getLines()[2], typedPacket.getLines()[3]);
+            return new ServerboundSignUpdatePacket(unoffset(typedPacket.pos(),offset), typedPacket.lines(), typedPacket.slot());
         }
         if (packetType.equals(GamePacketTypes.SERVERBOUND_PICK_ITEM_FROM_BLOCK))
         {
@@ -119,6 +112,12 @@ public class C2SPacketOffsetter {
             ServerboundTestInstanceBlockActionPacket typedPacket = (ServerboundTestInstanceBlockActionPacket) packet;
 
             return new ServerboundTestInstanceBlockActionPacket(unoffset(typedPacket.pos(),offset), typedPacket.action(), typedPacket.data());
+        }
+        if (packetType.equals(GamePacketTypes.SERVERBOUND_ACCEPT_TELEPORTATION))
+        {
+            ServerboundAcceptTeleportationPacket typedPacket = (ServerboundAcceptTeleportationPacket) packet;
+
+            return new ServerboundAcceptTeleportationPacket(typedPacket.id(), unoffsetX(typedPacket.x(),offset), typedPacket.y(), unoffsetZ(typedPacket.z(),offset), typedPacket.yRot(), typedPacket.xRot());
         }
         //CONTAINER_CLICK_C2S cannot be unoffset because the item is sent as a hash, causing the ghost item desyncs for lodestone compasses. (see also https://github.com/joshuaprince/CoordinateOffset/blob/master/src/main/java/com/jtprince/coordinateoffset/offsetter/client/OffsetterClientClickWindow.java)
         //there is nothing I can do about that for now
@@ -151,19 +150,21 @@ public class C2SPacketOffsetter {
         BundleContents comp;
         if ((comp = itemStack.get(DataComponents.BUNDLE_CONTENTS)) != null)
         {
-            BundleContents.Mutable newBundleComp = new BundleContents.Mutable(BundleContents.EMPTY);
-            comp.itemCopyStream().forEach(innerStack -> newBundleComp.tryInsert(unoffset(innerStack, offset)));
+            BundleContents.Mutable newBundleComp = new BundleContents.Mutable();
+            comp.items().forEach(innerStack -> newBundleComp.tryInsert(unoffset(innerStack.create(), offset)));
             result.set(DataComponents.BUNDLE_CONTENTS, newBundleComp.toImmutable());
         }
 
         if (itemStack.is(Items.COMPASS)) {
             itemStack.getComponents().forEach(componentMapEntry -> {
-                if (!(componentMapEntry.value() instanceof LodestoneTracker lodestoneComponent)) return;
+                if (!(componentMapEntry.value() instanceof LodestoneTracker(
+                        Optional<GlobalPos> target, boolean tracked
+                ))) return;
 
                 DataComponentType<LodestoneTracker> test = (DataComponentType<LodestoneTracker>) componentMapEntry.type();
 
-                if (lodestoneComponent.target().isEmpty()) return;
-                LodestoneTracker newLodestoneComponent = new LodestoneTracker(Optional.of(unoffset(lodestoneComponent.target().get(), offset)), lodestoneComponent.tracked());
+                if (target.isEmpty()) return;
+                LodestoneTracker newLodestoneComponent = new LodestoneTracker(Optional.of(unoffset(target.get(), offset)), tracked);
                 result.set(test, newLodestoneComponent);
             });
         }

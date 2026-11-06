@@ -2,65 +2,22 @@ package com.jowhjy.hidecoords;
 
 import com.jowhjy.hidecoords.mixin.ChunkDeltaUpdateS2CPacketAccessor;
 import com.jowhjy.hidecoords.util.HasAccessibleBlockPos;
-import com.jowhjy.hidecoords.util.HasAccessibleChunkPos;
 import com.jowhjy.hidecoords.util.IChunkDeltaUpdateS2CPacketMixin;
 import com.jowhjy.hidecoords.util.OffsetableTrackedWaypoint;
 import com.mojang.datafixers.util.Pair;
 import eu.pb4.polymer.core.impl.interfaces.EntityAttachedPacket;
 import eu.pb4.polymer.core.impl.interfaces.PossiblyInitialPacket;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.GlobalPos;
-import net.minecraft.core.NonNullList;
-import net.minecraft.core.SectionPos;
+import net.minecraft.core.*;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.PacketListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketType;
-import net.minecraft.network.protocol.game.ClientGamePacketListener;
-import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
-import net.minecraft.network.protocol.game.ClientboundBlockDestructionPacket;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.network.protocol.game.ClientboundBlockEventPacket;
-import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
-import net.minecraft.network.protocol.game.ClientboundBundlePacket;
-import net.minecraft.network.protocol.game.ClientboundChunksBiomesPacket;
-import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
-import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
-import net.minecraft.network.protocol.game.ClientboundDebugBlockValuePacket;
-import net.minecraft.network.protocol.game.ClientboundDebugChunkValuePacket;
-import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
-import net.minecraft.network.protocol.game.ClientboundExplodePacket;
-import net.minecraft.network.protocol.game.ClientboundForgetLevelChunkPacket;
-import net.minecraft.network.protocol.game.ClientboundGameTestHighlightPosPacket;
-import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
-import net.minecraft.network.protocol.game.ClientboundLevelEventPacket;
-import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
-import net.minecraft.network.protocol.game.ClientboundLightUpdatePacket;
-import net.minecraft.network.protocol.game.ClientboundLoginPacket;
-import net.minecraft.network.protocol.game.ClientboundMoveVehiclePacket;
-import net.minecraft.network.protocol.game.ClientboundOpenSignEditorPacket;
-import net.minecraft.network.protocol.game.ClientboundPlayerLookAtPacket;
-import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
-import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
-import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket;
-import net.minecraft.network.protocol.game.ClientboundSetChunkCacheCenterPacket;
-import net.minecraft.network.protocol.game.ClientboundSetCursorItemPacket;
-import net.minecraft.network.protocol.game.ClientboundSetDefaultSpawnPositionPacket;
-import net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket;
-import net.minecraft.network.protocol.game.ClientboundSetEquipmentPacket;
-import net.minecraft.network.protocol.game.ClientboundSetPlayerInventoryPacket;
-import net.minecraft.network.protocol.game.ClientboundSoundPacket;
-import net.minecraft.network.protocol.game.ClientboundTeleportEntityPacket;
-import net.minecraft.network.protocol.game.ClientboundTrackedWaypointPacket;
-import net.minecraft.network.protocol.game.CommonPlayerSpawnInfo;
-import net.minecraft.network.protocol.game.GamePacketTypes;
+import net.minecraft.network.protocol.game.*;
 import net.minecraft.network.syncher.EntityDataSerializer;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.PositionMoveRotation;
-import net.minecraft.world.entity.Relative;
+import net.minecraft.world.entity.*;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
@@ -95,7 +52,6 @@ public class S2CPacketOffsetter {
     public static <T extends PacketListener> Packet<?> offsetPacketByType(Packet<T> packet, Offset offset, Level world) {
 
         PacketType<? extends Packet<T>> packetType = packet.type();
-        //System.out.println(packetType);
 
         if (packetType.equals(GamePacketTypes.CLIENTBOUND_BUNDLE)) {
             ClientboundBundlePacket bundleS2CPacket = (ClientboundBundlePacket) packet;
@@ -175,22 +131,19 @@ public class S2CPacketOffsetter {
         }
         if (packetType.equals(GamePacketTypes.CLIENTBOUND_EXPLODE)) {
             ClientboundExplodePacket typedPacket = (ClientboundExplodePacket) packet;
-            return new ClientboundExplodePacket(offset(typedPacket.center(),offset), typedPacket.radius(), typedPacket.blockCount(), typedPacket.playerKnockback(), typedPacket.explosionParticle(), typedPacket.explosionSound(), typedPacket.blockParticles());
+            return new ClientboundExplodePacket(offset(typedPacket.center(),offset), typedPacket.radius(), typedPacket.blockCount(), typedPacket.playerKnockback(), typedPacket.explosionParticle(), typedPacket.explosionSound(), typedPacket.blockParticles(), typedPacket.playSound());
         }
         if (packetType.equals(GamePacketTypes.CLIENTBOUND_LEVEL_CHUNK_WITH_LIGHT)) {
             ClientboundLevelChunkWithLightPacket typedPacket = (ClientboundLevelChunkWithLightPacket) packet;
 
-            ChunkPos chunkPos = new ChunkPos(typedPacket.getX(), typedPacket.getZ());
+            ChunkPos chunkPos = new ChunkPos(typedPacket.x(), typedPacket.z());
             ChunkPos newChunkPos = offset(chunkPos, offset);
 
-            ((HasAccessibleChunkPos)typedPacket).hidecoords$setChunkX(newChunkPos.x());
-            ((HasAccessibleChunkPos)typedPacket).hidecoords$setChunkZ(newChunkPos.z());
-
-            return typedPacket;
+            return new ClientboundLevelChunkWithLightPacket(newChunkPos.x(), newChunkPos.z(), typedPacket.chunkData(), typedPacket.lightData());
         }
         if (packetType.equals(GamePacketTypes.CLIENTBOUND_OPEN_SIGN_EDITOR)) {
             ClientboundOpenSignEditorPacket typedPacket = (ClientboundOpenSignEditorPacket) packet;
-            return new ClientboundOpenSignEditorPacket(offset(typedPacket.getPos(), offset), typedPacket.isFrontText());
+            return new ClientboundOpenSignEditorPacket(offset(typedPacket.pos(), offset), typedPacket.slot());
         }
         if (packetType.equals(GamePacketTypes.CLIENTBOUND_SECTION_BLOCKS_UPDATE)) {
             ClientboundSectionBlocksUpdatePacket typedPacket = (ClientboundSectionBlocksUpdatePacket) packet;
@@ -200,7 +153,7 @@ public class S2CPacketOffsetter {
         }
         if (packetType.equals(GamePacketTypes.CLIENTBOUND_LEVEL_PARTICLES)) {
             ClientboundLevelParticlesPacket typedPacket = (ClientboundLevelParticlesPacket) packet;
-            return new ClientboundLevelParticlesPacket(typedPacket.getParticle(),typedPacket.isOverrideLimiter(), typedPacket.alwaysShow(), offsetX(typedPacket.getX(), offset), typedPacket.getY(), offsetZ(typedPacket.getZ(), offset), typedPacket.getXDist(), typedPacket.getYDist(), typedPacket.getZDist(), typedPacket.getMaxSpeed(), typedPacket.getCount());
+            return new ClientboundLevelParticlesPacket(typedPacket.particle(),typedPacket.overrideLimiter(), typedPacket.alwaysShow(), offsetX(typedPacket.x(), offset), typedPacket.y(), offsetZ(typedPacket.z(), offset), typedPacket.xDist(), typedPacket.yDist(), typedPacket.zDist(), typedPacket.xMaxSpeed(), typedPacket.yMaxSpeed(), typedPacket.zMaxSpeed(), typedPacket.count(), typedPacket.randomizationType());
         }
         if (packetType.equals(GamePacketTypes.CLIENTBOUND_SOUND)) {
             ClientboundSoundPacket typedPacket = (ClientboundSoundPacket) packet;
@@ -210,7 +163,10 @@ public class S2CPacketOffsetter {
         if (packetType.equals(GamePacketTypes.CLIENTBOUND_MOVE_VEHICLE)) {
             ClientboundMoveVehiclePacket typedPacket = (ClientboundMoveVehiclePacket) packet;
 
-            return new ClientboundMoveVehiclePacket(offset(typedPacket.position(),offset), typedPacket.yRot(), typedPacket.xRot());
+            PositionAndRotation oldMovingTo = typedPacket.movingTo();
+            PositionAndRotation newMovingTo = PositionAndRotation.of(offset(oldMovingTo.position(), offset), oldMovingTo.yRot(), oldMovingTo.xRot());
+
+            return new ClientboundMoveVehiclePacket(newMovingTo);
         }
         if (packetType.equals(GamePacketTypes.CLIENTBOUND_SET_DEFAULT_SPAWN_POSITION)) {
 
@@ -223,10 +179,8 @@ public class S2CPacketOffsetter {
         }
         if (packetType.equals(GamePacketTypes.CLIENTBOUND_LIGHT_UPDATE)) {
             ClientboundLightUpdatePacket typedPacket = (ClientboundLightUpdatePacket) packet;
-            ChunkPos newChunkPos = offset(new ChunkPos(typedPacket.getX(), typedPacket.getZ()),offset);
-            ((HasAccessibleChunkPos)typedPacket).hidecoords$setChunkX(newChunkPos.x());
-            ((HasAccessibleChunkPos)typedPacket).hidecoords$setChunkZ(newChunkPos.z());
-            return typedPacket;
+            ChunkPos newChunkPos = offset(new ChunkPos(typedPacket.x(), typedPacket.z()),offset);
+            return new ClientboundLightUpdatePacket(newChunkPos.x(), newChunkPos.z(), typedPacket.lightData());
         }
         if (packetType.equals(GamePacketTypes.CLIENTBOUND_SET_CHUNK_CACHE_CENTER)) {
             ClientboundSetChunkCacheCenterPacket typedPacket = (ClientboundSetChunkCacheCenterPacket) packet;
@@ -236,10 +190,8 @@ public class S2CPacketOffsetter {
         }
         if (packetType.equals(GamePacketTypes.CLIENTBOUND_ENTITY_POSITION_SYNC)) {
             ClientboundEntityPositionSyncPacket typedPacket = (ClientboundEntityPositionSyncPacket) packet;
-            PositionMoveRotation oldPlayerPosition = typedPacket.values();
-            Vec3 newPosition = offset(oldPlayerPosition.position(), offset);
-            PositionMoveRotation newPlayerPosition = new PositionMoveRotation(newPosition, oldPlayerPosition.deltaMovement(), oldPlayerPosition.yRot(), oldPlayerPosition.xRot());
-            return new ClientboundEntityPositionSyncPacket(typedPacket.id(), newPlayerPosition, typedPacket.onGround());
+
+            return new ClientboundEntityPositionSyncPacket(typedPacket.id(), offset(typedPacket.position(),offset), typedPacket.xRot(),typedPacket.yRot(), typedPacket.onGround());
         }
         if (packetType.equals(GamePacketTypes.CLIENTBOUND_LEVEL_EVENT)) {
             ClientboundLevelEventPacket typedPacket = (ClientboundLevelEventPacket) packet;
@@ -323,6 +275,10 @@ public class S2CPacketOffsetter {
             ClientboundGameTestHighlightPosPacket typedPacket = (ClientboundGameTestHighlightPosPacket) packet;
             return new ClientboundGameTestHighlightPosPacket(offset(typedPacket.absolutePos(),offset), typedPacket.relativePos());
         }
+        if (packetType.equals(GamePacketTypes.CLIENTBOUND_ADD_TRANSIENT_BLOCK)) {
+            ClientboundAddTransientBlockPacket typedPacket = (ClientboundAddTransientBlockPacket) packet;
+            return new ClientboundAddTransientBlockPacket(offset(typedPacket.getPos(), offset), typedPacket.getBlockState());
+        }
 
         //if (!(packetType.equals(PlayPackets.SET_BORDER_CENTER) || packetType.equals(PlayPackets.SET_BORDER_SIZE) || packetType.equals(PlayPackets.MOVE_ENTITY_POS)|| packetType.equals(PlayPackets.ENTITY_POSITION_SYNC)|| packetType.equals(PlayPackets.ROTATE_HEAD)|| packetType.equals(PlayPackets.SET_ENTITY_MOTION)|| packetType.equals(PlayPackets.MOVE_ENTITY_POS_ROT)))
             //System.out.println(packet);
@@ -405,5 +361,19 @@ public class S2CPacketOffsetter {
 
     private static TrackedWaypoint offset(TrackedWaypoint waypoint, Offset offset) {
         return (TrackedWaypoint) ((OffsetableTrackedWaypoint)waypoint).hidecoords$offset(offset);
+    }
+
+    private static PositionPath offset(PositionPath positionPath, Offset offset) {
+        if (positionPath.type().equals(PositionPath.Type.STEPPED)) {
+            PositionPath.Stepped stepped = (PositionPath.Stepped) positionPath;
+            List<PositionStep> newSteps = new ArrayList<>(stepped.steps());
+            newSteps.replaceAll(step -> offset(step, offset));
+            return PositionPath.stepped(newSteps);
+        }
+        return PositionPath.of(offset(positionPath.endPosition(),offset));
+    }
+
+    private static PositionStep offset(PositionStep positionStep, Offset offset) {
+        return new PositionStep(offset(positionStep.position(), offset), positionStep.tickOffset());
     }
 }

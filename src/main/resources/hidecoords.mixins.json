@@ -6,11 +6,9 @@
   "mixins": [
     "BlockEntityUpdateS2CPacketMixin",
     "ChunkBasedTrackedWaypointMixin",
-    "ChunkDataS2CPacketMixin",
     "ChunkDeltaUpdateS2CPacketAccessor",
     "ChunkDeltaUpdateS2CPacketMixin",
     "ClientConnectionMixin",
-    "LightUpdateS2CPacketMixin",
     "PlayerManagerMixin",
     "PlayerMoveC2SPacketAccessor",
     "PositionalTrackedWaypointMixin",
