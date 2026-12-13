@@ -38,6 +38,13 @@ jobs:
         uses: Kira-NT/mc-publish@v3
         with:
 
+          modrinth-id: TyHM2DUs
           modrinth-token: "${{env.MODRINTH_TOKEN}}"
 
+          github-tag: "${{env.VERSION}}"
           github-token: "${{env.GITHUB_TOKEN}}"
+
+          version: "${{env.VERSION}}"
+          version-type: beta
+
+          changelog-file: CHANGELOG.md

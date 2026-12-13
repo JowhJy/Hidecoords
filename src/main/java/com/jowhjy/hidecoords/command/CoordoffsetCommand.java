@@ -7,6 +7,7 @@ import com.jowhjy.hidecoords.util.IServerPlayerEntityMixin;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandBuildContext;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
@@ -19,7 +20,7 @@ public class CoordoffsetCommand {
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext registryAccess)
     {
-        dispatcher.register(Commands.literal("coordoffset").requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
+        dispatcher.register(Commands.literal("coordoffset").requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ADMINS))
                 .then(Commands.literal("get")
                         .executes(context -> executeGet(context.getSource())))
                 .then(Commands.literal("set")

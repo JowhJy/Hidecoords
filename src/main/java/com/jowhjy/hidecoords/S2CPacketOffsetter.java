@@ -8,10 +8,15 @@ import com.mojang.datafixers.util.Pair;
 import eu.pb4.polymer.core.impl.interfaces.EntityAttachedPacket;
 import eu.pb4.polymer.core.impl.interfaces.PossiblyInitialPacket;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.*;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.PacketListener;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.PacketType;
 import net.minecraft.network.protocol.game.*;
@@ -28,7 +33,13 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.LevelData;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.waypoints.TrackedWaypoint;
+import org.joml.Vector3i;
+
+import java.awt.*;
 import java.util.*;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class S2CPacketOffsetter {
 
@@ -131,7 +142,7 @@ public class S2CPacketOffsetter {
         }
         if (packetType.equals(GamePacketTypes.CLIENTBOUND_EXPLODE)) {
             ClientboundExplodePacket typedPacket = (ClientboundExplodePacket) packet;
-            return new ClientboundExplodePacket(offset(typedPacket.center(),offset), typedPacket.radius(), typedPacket.blockCount(), typedPacket.playerKnockback(), typedPacket.explosionParticle(), typedPacket.explosionSound(), typedPacket.blockParticles(), typedPacket.playSound());
+            return new ClientboundExplodePacket(offset(typedPacket.center(),offset), typedPacket.radius(), typedPacket.blockCount(), typedPacket.explosionParticle(), typedPacket.explosionSound(), typedPacket.blockParticles());
         }
         if (packetType.equals(GamePacketTypes.CLIENTBOUND_LEVEL_CHUNK_WITH_LIGHT)) {
             ClientboundLevelChunkWithLightPacket typedPacket = (ClientboundLevelChunkWithLightPacket) packet;
@@ -191,7 +202,7 @@ public class S2CPacketOffsetter {
         if (packetType.equals(GamePacketTypes.CLIENTBOUND_ENTITY_POSITION_SYNC)) {
             ClientboundEntityPositionSyncPacket typedPacket = (ClientboundEntityPositionSyncPacket) packet;
 
-            return new ClientboundEntityPositionSyncPacket(typedPacket.id(), offset(typedPacket.position(),offset), typedPacket.xRot(),typedPacket.yRot(), typedPacket.onGround());
+            return new ClientboundEntityPositionSyncPacket(typedPacket.id(), offset(typedPacket.position(),offset), typedPacket.xRot(),typedPacket.yRot(), typedPacket.yHeadRot(), typedPacket.onGround());
         }
         if (packetType.equals(GamePacketTypes.CLIENTBOUND_LEVEL_EVENT)) {
             ClientboundLevelEventPacket typedPacket = (ClientboundLevelEventPacket) packet;
@@ -238,7 +249,7 @@ public class S2CPacketOffsetter {
             CommonPlayerSpawnInfo oldCommonPlayerSpawnInfo = typedPacket.commonPlayerSpawnInfo();
             Optional<GlobalPos> oldLastDeathLocation = oldCommonPlayerSpawnInfo.lastDeathLocation();
             Optional<GlobalPos> newLastDeathLocation = oldLastDeathLocation.map(pos -> offset(pos,offset));
-            CommonPlayerSpawnInfo newCommonPlayerSpawnInfo = new CommonPlayerSpawnInfo(oldCommonPlayerSpawnInfo.dimensionType(), oldCommonPlayerSpawnInfo.dimension(), oldCommonPlayerSpawnInfo.seed(), oldCommonPlayerSpawnInfo.gameType(), oldCommonPlayerSpawnInfo.previousGameType(), oldCommonPlayerSpawnInfo.isDebug(), oldCommonPlayerSpawnInfo.isFlat(), newLastDeathLocation, oldCommonPlayerSpawnInfo.portalCooldown(), oldCommonPlayerSpawnInfo.seaLevel());
+            CommonPlayerSpawnInfo newCommonPlayerSpawnInfo = new CommonPlayerSpawnInfo(oldCommonPlayerSpawnInfo.dimensionType(), oldCommonPlayerSpawnInfo.dimension(), oldCommonPlayerSpawnInfo.gameType(), oldCommonPlayerSpawnInfo.previousGameType(), oldCommonPlayerSpawnInfo.isFlat(), newLastDeathLocation, oldCommonPlayerSpawnInfo.portalCooldown(), oldCommonPlayerSpawnInfo.seaLevel());
             return new ClientboundRespawnPacket(newCommonPlayerSpawnInfo, typedPacket.dataToKeep());
         }
         if (packetType.equals(GamePacketTypes.CLIENTBOUND_LOGIN)) {
@@ -246,7 +257,7 @@ public class S2CPacketOffsetter {
             CommonPlayerSpawnInfo oldCommonPlayerSpawnInfo = typedPacket.commonPlayerSpawnInfo();
             Optional<GlobalPos> oldLastDeathLocation = oldCommonPlayerSpawnInfo.lastDeathLocation();
             Optional<GlobalPos> newLastDeathLocation = oldLastDeathLocation.map(pos -> offset(pos,offset));
-            CommonPlayerSpawnInfo newCommonPlayerSpawnInfo = new CommonPlayerSpawnInfo(oldCommonPlayerSpawnInfo.dimensionType(), oldCommonPlayerSpawnInfo.dimension(), oldCommonPlayerSpawnInfo.seed(), oldCommonPlayerSpawnInfo.gameType(), oldCommonPlayerSpawnInfo.previousGameType(), oldCommonPlayerSpawnInfo.isDebug(), oldCommonPlayerSpawnInfo.isFlat(), newLastDeathLocation, oldCommonPlayerSpawnInfo.portalCooldown(), oldCommonPlayerSpawnInfo.seaLevel());
+            CommonPlayerSpawnInfo newCommonPlayerSpawnInfo = new CommonPlayerSpawnInfo(oldCommonPlayerSpawnInfo.dimensionType(), oldCommonPlayerSpawnInfo.dimension(), oldCommonPlayerSpawnInfo.gameType(), oldCommonPlayerSpawnInfo.previousGameType(), oldCommonPlayerSpawnInfo.isFlat(), newLastDeathLocation, oldCommonPlayerSpawnInfo.portalCooldown(), oldCommonPlayerSpawnInfo.seaLevel());
             return new ClientboundLoginPacket(typedPacket.playerId(), typedPacket.hardcore(), typedPacket.levels(), typedPacket.maxPlayers(), typedPacket.chunkRadius(), typedPacket.simulationDistance(), typedPacket.reducedDebugInfo(), typedPacket.showDeathScreen(), typedPacket.doLimitedCrafting(), newCommonPlayerSpawnInfo, typedPacket.onlineMode(), typedPacket.enforcesSecureChat());
         }
         if (packetType.equals(GamePacketTypes.CLIENTBOUND_SET_PLAYER_INVENTORY)) {
@@ -279,6 +290,18 @@ public class S2CPacketOffsetter {
             ClientboundAddTransientBlockPacket typedPacket = (ClientboundAddTransientBlockPacket) packet;
             return new ClientboundAddTransientBlockPacket(offset(typedPacket.getPos(), offset), typedPacket.getBlockState());
         }
+        if (packetType.equals(GamePacketTypes.CLIENTBOUND_DAMAGE_EVENT)) {
+            ClientboundDamageEventPacket typedPacket = (ClientboundDamageEventPacket) packet;
+            return new ClientboundDamageEventPacket(typedPacket.entityId(), typedPacket.sourceType(), typedPacket.sourceCauseId(), typedPacket.sourceDirectId(), typedPacket.sourcePosition().map(pos -> offset(pos,offset)));
+        }
+        if (packetType.equals(GamePacketTypes.CLIENTBOUND_SYSTEM_CHAT)) {
+            ClientboundSystemChatPacket typedPacket = (ClientboundSystemChatPacket) packet;
+            if (typedPacket.overlay() && typedPacket.content().getContents() instanceof TranslatableContents message
+                    && message.getKey().equals("build.spawn_protection")) {
+                return new ClientboundSystemChatPacket(Component.translatable("build.spawn_protection", offsetPositionInMessage(typedPacket.content(), message, offset)).withStyle(ChatFormatting.RED), true);
+            }
+            return typedPacket;
+        }
 
         //if (!(packetType.equals(PlayPackets.SET_BORDER_CENTER) || packetType.equals(PlayPackets.SET_BORDER_SIZE) || packetType.equals(PlayPackets.MOVE_ENTITY_POS)|| packetType.equals(PlayPackets.ENTITY_POSITION_SYNC)|| packetType.equals(PlayPackets.ROTATE_HEAD)|| packetType.equals(PlayPackets.SET_ENTITY_MOTION)|| packetType.equals(PlayPackets.MOVE_ENTITY_POS_ROT)))
             //System.out.println(packet);
@@ -286,6 +309,29 @@ public class S2CPacketOffsetter {
 
 
         return packet;
+    }
+
+    //thanks as always to Joshua Prince
+    private static final Pattern BLOCK_POSITION = Pattern.compile("(-?\\d+), (-?\\d+), (-?\\d+)");
+
+    //thanks as always to Joshua Prince
+    private static String offsetPositionInMessage(Component message, TranslatableContents messageContents, Offset offset) {
+        // Keep the warning if the server changes the argument format, but omit the real coordinates.
+        if (messageContents.getArgs().length != 1
+                || !message.getSiblings().isEmpty()) {
+            return "?";
+        }
+        Matcher matcher = BLOCK_POSITION.matcher(messageContents.getArgument(0).getString(1048576));
+        if (!matcher.matches()) return "?";
+
+        try {
+            Vector3i position = new Vector3i(Integer.parseInt(matcher.group(1)), Integer.parseInt(matcher.group(2)),
+                    Integer.parseInt(matcher.group(3)));
+            Vector3i shifted = offset(position, offset);
+            return shifted.x + ", " + shifted.y + ", " + shifted.z;
+        } catch (NumberFormatException e) {
+            return "?";
+        }
     }
 
     private static Object offsetData(Object value, Offset offset)
@@ -309,6 +355,10 @@ public class S2CPacketOffsetter {
     public static BlockPos offset(BlockPos blockPos, Offset offset)
     {
         return new BlockPos(blockPos.getX() + offset.getX(), blockPos.getY(), blockPos.getZ() + offset.getZ());
+    }
+
+    public static Vector3i offset(Vector3i vector3i, Offset offset) {
+        return new Vector3i(vector3i.x + offset.getX(), vector3i.y, vector3i.z + offset.getZ());
     }
 
     public static double offsetX(double x, Offset offset)
@@ -368,7 +418,7 @@ public class S2CPacketOffsetter {
             PositionPath.Stepped stepped = (PositionPath.Stepped) positionPath;
             List<PositionStep> newSteps = new ArrayList<>(stepped.steps());
             newSteps.replaceAll(step -> offset(step, offset));
-            return PositionPath.stepped(newSteps);
+            return PositionPath.stepped(newSteps, stepped.startImmediately());
         }
         return PositionPath.of(offset(positionPath.endPosition(),offset));
     }

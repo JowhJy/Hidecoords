@@ -119,6 +119,12 @@ public class C2SPacketOffsetter {
 
             return new ServerboundAcceptTeleportationPacket(typedPacket.id(), unoffsetX(typedPacket.x(),offset), typedPacket.y(), unoffsetZ(typedPacket.z(),offset), typedPacket.yRot(), typedPacket.xRot());
         }
+        if (packetType.equals(GamePacketTypes.SERVERBOUND_BLOCK_ENTITY_TAG_QUERY))
+        {
+            ServerboundBlockEntityTagQueryPacket typedPacket = (ServerboundBlockEntityTagQueryPacket) packet;
+
+            return new ServerboundBlockEntityTagQueryPacket(typedPacket.getTransactionId(), unoffset(typedPacket.getPos(), offset));
+        }
         //CONTAINER_CLICK_C2S cannot be unoffset because the item is sent as a hash, causing the ghost item desyncs for lodestone compasses. (see also https://github.com/joshuaprince/CoordinateOffset/blob/master/src/main/java/com/jtprince/coordinateoffset/offsetter/client/OffsetterClientClickWindow.java)
         //there is nothing I can do about that for now
 
