@@ -5,6 +5,7 @@ on: [ pull_request, workflow_dispatch ]
 env:
   MODRINTH_TOKEN: ${{ secrets.PUBLISH_MODRINTH_TOKEN }}
   GITHUB_TOKEN: ${{ secrets.PUBLISH_GITHUB_TOKEN }}
+  RELEASE_NAME: Hide Coordinates
 
 permissions:
   contents: write
@@ -44,7 +45,7 @@ jobs:
           github-tag: "${{env.VERSION}}"
           github-token: "${{env.GITHUB_TOKEN}}"
 
+          name: ${{env.RELEASE_NAME}} ${{env.VERSION}}
           version: "${{env.VERSION}}"
-          version-type: beta
 
           changelog-file: CHANGELOG.md
