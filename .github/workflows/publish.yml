@@ -45,7 +45,7 @@ jobs:
           github-tag: "${{env.VERSION}}"
           github-token: "${{env.GITHUB_TOKEN}}"
 
-          name: ${{env.RELEASE_NAME}} ${{env.VERSION}}
+          name: ${{env.RELEASE_NAME}}+${{env.VERSION}}
           version: "${{env.VERSION}}"
 
           changelog-file: CHANGELOG.md
